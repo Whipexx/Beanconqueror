@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 
+import { Bean } from '../../../classes/bean/bean';
 import { Settings } from '../../../classes/settings/settings';
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
 import { UIAnalytics } from '../../uiAnalytics';
+import { UIBeanStorage } from '../../uiBeanStorage';
 import { UILog } from '../../uiLog';
 import { UISettingsStorage } from '../../uiSettingsStorage';
 import { CloudFieldExtractionService } from '../cloud-field-extraction.service';
@@ -252,6 +254,7 @@ describe('CloudFieldExtractionService', () => {
           },
           { provide: UILog, useValue: null },
           { provide: UIAnalytics, useValue: null },
+          { provide: UIBeanStorage, useValue: null },
         ],
       });
       const injectedService = TestBed.inject(CloudFieldExtractionService);
@@ -282,6 +285,29 @@ describe('CloudFieldExtractionService', () => {
       expect(mockLogger.log).toHaveBeenCalledWith(
         jasmine.stringMatching(expectedSuffix),
       );
+    });
+
+    it('should use saved spellings without sending them to the model', async () => {
+      // Arrange
+      const savedBean = new Bean();
+      savedBean.roaster = 'Café Luna';
+      (service as any).uiBeanStorage = { getAllEntries: () => [savedBean] };
+      mockFetchWithBeanJson({
+        name: 'Test',
+        roaster: 'CAFE LUNA',
+        origins: [],
+      });
+
+      // Act
+      const bean = await service.extractAllFields(
+        'text',
+        mockConfig,
+        mockLogger,
+      );
+
+      // Assert
+      expect(bean.roaster).toBe('Café Luna');
+      expect(fetchSpy.calls.mostRecent().args[1].body).not.toContain('Luna');
     });
 
     it('should log token usage when available', async () => {

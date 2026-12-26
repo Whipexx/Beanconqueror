@@ -10,6 +10,7 @@ import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { UIAnalytics } from '../uiAnalytics';
+import { UIBeanStorage } from '../uiBeanStorage';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import {
@@ -30,6 +31,7 @@ import {
   extractJsonFromResponse,
   isNullLikeValue,
 } from './llm-communication.service';
+import { applySavedSpellings } from './saved-spellings';
 import { parseWeightToGrams } from './weight-parsing';
 
 // Orchestrates cloud LLM-based extraction of all bean fields from OCR text.
@@ -38,6 +40,7 @@ export class CloudFieldExtractionService {
   private uiSettingsStorage = inject(UISettingsStorage, { optional: true });
   private uiLog = inject(UILog, { optional: true });
   private uiAnalytics = inject(UIAnalytics, { optional: true });
+  private uiBeanStorage = inject(UIBeanStorage, { optional: true });
 
   /**
    * Extract all bean fields from OCR text using a cloud LLM.
@@ -108,7 +111,12 @@ export class CloudFieldExtractionService {
     const origin = this.mapOriginFields(parsed);
 
     // 6. Construct bean using shared utility
-    return constructBeanFromExtractedData(topLevel, origin);
+    const bean = constructBeanFromExtractedData(topLevel, origin);
+
+    // 7. Spell names like in the saved beans. This happens on the device, after
+    // the request: saved beans are never sent to the model.
+    applySavedSpellings(bean, this.uiBeanStorage?.getAllEntries() ?? []);
+    return bean;
   }
 
   private createDiagnosticHandler(logger: {
