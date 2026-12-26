@@ -58,12 +58,11 @@ export class CameraOcrService {
   private readonly uiFileHelper = inject(UIFileHelper);
 
   /**
-   * Capture a photo and run OCR on it.
-   * Shows a loading spinner during capture and OCR.
-   * Returns null if permission denied, user cancels, or no text found.
-   * On success the spinner remains visible — caller must hide it.
+   * Capture a photo and return it as base64.
+   * Returns null if permission denied or no photo was taken.
+   * On success the loading spinner remains visible — caller must hide it.
    */
-  async captureAndOcr(): Promise<SinglePhotoCaptureResult | null> {
+  async capturePhoto(): Promise<string | null> {
     await this.uiAlert.showLoadingSpinner('AI_IMPORT_STEP_CAPTURING', true);
 
     const hasPermission = await this.uiImage.checkCameraPermission();
@@ -85,11 +84,25 @@ export class CameraOcrService {
       await this.uiAlert.hideLoadingSpinner();
       return null;
     }
+    return imageData.base64String;
+  }
+
+  /**
+   * Capture a photo and run OCR on it.
+   * Shows a loading spinner during capture and OCR.
+   * Returns null if permission denied, user cancels, or no text found.
+   * On success the spinner remains visible — caller must hide it.
+   */
+  async captureAndOcr(): Promise<SinglePhotoCaptureResult | null> {
+    const photo = await this.capturePhoto();
+    if (!photo) {
+      return null;
+    }
     this.uiAlert.setLoadingSpinnerMessage(
       this.translate.instant('AI_IMPORT_STEP_EXTRACTING'),
     );
 
-    const ocrResult = await this.ocrWithRotations(imageData.base64String);
+    const ocrResult = await this.ocrWithRotations(photo);
     const rawText = collectRawText(ocrResult);
     if (!rawText) {
       await this.uiAlert.hideLoadingSpinner();

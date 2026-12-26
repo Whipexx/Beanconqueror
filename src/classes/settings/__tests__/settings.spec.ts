@@ -24,4 +24,17 @@ describe('Settings', () => {
     // Assert
     expect(hydratedSettings.cloud_ai_prompt_appendix).toBe('');
   });
+
+  it('defaults to not sending photos when hydrating legacy settings', () => {
+    // Arrange
+    const legacySettings = new Settings();
+    Reflect.deleteProperty(legacySettings, 'cloud_ai_send_photos');
+    const hydratedSettings = new Settings();
+
+    // Act
+    hydratedSettings.initializeByObject(legacySettings);
+
+    // Assert
+    expect(hydratedSettings.cloud_ai_send_photos).toBe(false);
+  });
 });

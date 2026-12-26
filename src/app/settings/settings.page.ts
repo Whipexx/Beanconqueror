@@ -591,6 +591,7 @@ export class SettingsPage {
     this.settings.cloud_ai_api_key = '';
     this.settings.cloud_ai_model = '';
     this.settings.cloud_ai_base_url = '';
+    this.settings.cloud_ai_send_photos = false;
     this.saveSettings();
   }
 

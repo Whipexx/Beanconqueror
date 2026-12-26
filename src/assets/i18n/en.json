@@ -1834,6 +1834,8 @@
         }
     },
     "PAGE_SETTINGS_LANGUAGE_CHINESE_TRADITIONAL": "Traditional Chinese",
+    "CLOUD_AI_SEND_PHOTOS": "Send photos to the AI model",
+    "CLOUD_AI_SEND_PHOTOS_DESCRIPTION": "The model reads the photos instead of the recognized text, so it must support images. An import from a single photo attaches that photo to the bean.",
     "CLOUD_AI_PROMPT_APPENDIX": "Custom prompt appendix",
     "CLOUD_AI_PROMPT_APPENDIX_PLACEHOLDER": "Additional instructions appended to every cloud AI bean extraction prompt",
     "CANT_IMPORT_BREW_TITLE": "Something is missing here...",

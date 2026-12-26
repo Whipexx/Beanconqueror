@@ -310,6 +310,49 @@ describe('CloudFieldExtractionService', () => {
       expect(fetchSpy.calls.mostRecent().args[1].body).not.toContain('Luna');
     });
 
+    [
+      { price: 15.5, cost: 15.5 },
+      { price: 'NOT_FOUND', cost: 0 },
+    ].forEach(({ price, cost }) => {
+      it(`should read the price ${price} as ${cost}`, async () => {
+        // Arrange
+        mockFetchWithBeanJson({ name: 'Test', price, origins: [] });
+
+        // Act
+        const bean = await service.extractAllFields(
+          { photos: ['PHOTO'] },
+          mockConfig,
+          mockLogger,
+        );
+
+        // Assert
+        expect(bean.cost).toBe(cost);
+      });
+    });
+
+    it('should send photos with the prompt and not log them', async () => {
+      // Arrange
+      mockFetchWithBeanJson({ name: 'Test', origins: [] });
+
+      // Act
+      await service.extractAllFields(
+        { photos: ['PHOTO1', 'PHOTO2'] },
+        mockConfig,
+        mockLogger,
+      );
+
+      // Assert
+      const request = JSON.parse(fetchSpy.calls.mostRecent().args[1].body);
+      const [text, ...photos] = request.messages[1].content;
+      expect(text.text).toContain('photos of one coffee bean bag');
+      expect(text.text).not.toContain('OCR TEXT');
+      expect(photos.map((photo) => photo.image_url.url)).toEqual([
+        'data:image/jpeg;base64,PHOTO1',
+        'data:image/jpeg;base64,PHOTO2',
+      ]);
+      expect(mockLogger.log.calls.allArgs().join()).not.toContain('PHOTO1');
+    });
+
     it('should log token usage when available', async () => {
       // Arrange
       mockFetchWithBeanJson({

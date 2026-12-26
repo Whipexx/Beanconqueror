@@ -34,7 +34,7 @@ import {
 import { applySavedSpellings } from './saved-spellings';
 import { parseWeightToGrams } from './weight-parsing';
 
-// Orchestrates cloud LLM-based extraction of all bean fields from OCR text.
+// Orchestrates cloud LLM-based extraction of all bean fields from OCR text or photos.
 @Injectable({ providedIn: 'root' })
 export class CloudFieldExtractionService {
   private uiSettingsStorage = inject(UISettingsStorage, { optional: true });
@@ -43,17 +43,17 @@ export class CloudFieldExtractionService {
   private uiBeanStorage = inject(UIBeanStorage, { optional: true });
 
   /**
-   * Extract all bean fields from OCR text using a cloud LLM.
+   * Extract all bean fields from OCR text or photos using a cloud LLM.
    *
    * Returns a fallback empty Bean on any failure so the user can
    * still manually fill in fields rather than losing their captured photos.
    *
-   * @param ocrText Layout-enriched OCR text from the label
+   * @param ocrTextOrPhotos Layout-enriched OCR text from the label, or JPEG photos as raw base64
    * @param config  Optional cloud LLM config; defaults to current settings
    * @param logger  Optional logger; defaults to injected UILog
    */
   public async extractAllFields(
-    ocrText: string,
+    ocrTextOrPhotos: string | { photos: string[] },
     config?: CloudLLMConfig,
     logger?: { log(msg: string): void },
   ): Promise<Bean> {
@@ -74,6 +74,10 @@ export class CloudFieldExtractionService {
     }
 
     // 2. Build prompt
+    const ocrText =
+      typeof ocrTextOrPhotos === 'string' ? ocrTextOrPhotos : undefined;
+    const photos =
+      typeof ocrTextOrPhotos === 'string' ? undefined : ocrTextOrPhotos.photos;
     const userPrompt = buildCloudExtractionPrompt(
       ocrText,
       settings?.cloud_ai_prompt_appendix ?? '',
@@ -87,7 +91,7 @@ export class CloudFieldExtractionService {
       config,
       [
         { role: 'system', content: CLOUD_BEAN_IMPORT_SYSTEM_INSTRUCTIONS },
-        { role: 'user', content: userPrompt },
+        { role: 'user', content: userPrompt, photos },
       ],
       this.createDiagnosticHandler(log),
     );
@@ -208,6 +212,12 @@ export class CloudFieldExtractionService {
           result.cupping_points = points;
         }
       }
+    }
+
+    // Price — only requested with photos; JSON returns a number
+    const price = Number(rec.price);
+    if (price > 0) {
+      result.price = price;
     }
 
     // Roasting date — JSON returns "YYYY-MM-DD"

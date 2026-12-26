@@ -62,6 +62,9 @@ export function constructBeanFromExtractedData(
   if (topLevelFields.cupping_points != null) {
     bean.cupping_points = String(topLevelFields.cupping_points);
   }
+  if (topLevelFields.price != null) {
+    bean.cost = topLevelFields.price;
+  }
   if (topLevelFields.roastingDate != null) {
     bean.roastingDate = topLevelFields.roastingDate;
   }

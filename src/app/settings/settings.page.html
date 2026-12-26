@@ -921,6 +921,15 @@
           name="cloud_ai_prompt_appendix" [autoGrow]="true" rows="4">
         </ion-textarea>
       </ion-item>
+      <ion-item>
+        <ion-checkbox label-placement='start' (ngModelChange)="saveSettings();"
+          [(ngModel)]="settings.cloud_ai_send_photos" name="cloud_ai_send_photos">
+          <div class='ion-label'>
+            <h2>{{ "CLOUD_AI_SEND_PHOTOS" | translate }}</h2>
+            <p>{{ "CLOUD_AI_SEND_PHOTOS_DESCRIPTION" | translate }}</p>
+          </div>
+        </ion-checkbox>
+      </ion-item>
       }
       @if (settings.ai_provider === aiProviderEnum.CUSTOM) {
       <ion-item>

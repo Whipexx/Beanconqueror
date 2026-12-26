@@ -183,6 +183,29 @@ describe('cloud-llm-communication.service', () => {
       expect(body.messages[0].role).toBe('user');
     });
 
+    it('should send photos in the Anthropic format', async () => {
+      // Arrange
+      const config = createConfig({ provider: AI_PROVIDER_ENUM.ANTHROPIC });
+      fetchSpy.and.returnValue(
+        Promise.resolve(mockFetchResponse({ content: [{ text: 'response' }] })),
+      );
+
+      // Act
+      await sendCloudLLMPrompt(config, [
+        { role: 'user', content: 'prompt', photos: ['PHOTO'] },
+      ]);
+
+      // Assert
+      const body = JSON.parse(fetchSpy.calls.mostRecent().args[1].body);
+      expect(body.messages[0].content).toEqual([
+        { type: 'text', text: 'prompt' },
+        {
+          type: 'image',
+          source: { type: 'base64', media_type: 'image/jpeg', data: 'PHOTO' },
+        },
+      ]);
+    });
+
     it('should build correct request for OpenRouter', async () => {
       // Arrange
       const config = createConfig({

@@ -12,21 +12,30 @@ CRITICAL RULES — NEVER VIOLATE:
 - Normalize ALL CAPS text to Title Case (e.g., "ETHIOPIA YIRGACHEFFE" → "Ethiopia Yirgacheffe").
 - Respond with ONLY valid JSON. No explanations, no markdown, no extra text.`;
 
+// Replaces the OCR text if photos are attached to the message
+const PHOTO_INTRODUCTION = `Instead of OCR text, photos of one coffee bean bag are attached, possibly from several sides.
+Read the whole bag, including logos in any script, handwriting, stamps and stickers.
+The roast date is often handwritten or stamped. A production date counts as the roast date, a best-before date does not.
+Also add the field "price" to the JSON: the price of the bag as a number with a decimal point, without currency. It is often on a separate sticker.`;
+
 /**
  * Build the full extraction prompt for a cloud model.
  *
  * @param ocrText - OCR text from the coffee bag label, optionally annotated
  *                  with **LARGE:**, **MEDIUM:**, **SMALL:** size markers.
+ *                  Undefined if photos are attached to the message instead.
  * @param promptAppendix - Optional user instructions appended to the prompt.
  * @returns The complete prompt string ready to send to the model.
  */
 export function buildCloudExtractionPrompt(
-  ocrText: string,
+  ocrText: string | undefined,
   promptAppendix: string = '',
 ): string {
   const today = new Date().toISOString().slice(0, 10);
-  const basePrompt = `Today's date is ${today}.
-The following text was extracted via OCR from a coffee bean bag label.
+  const introduction =
+    ocrText === undefined
+      ? PHOTO_INTRODUCTION
+      : `The following text was extracted via OCR from a coffee bean bag label.
 Due to OCR, individual characters might be misread (e.g., 0↔O, 1↔l, 5↔S, 8↔B, rn↔m).
 Please account for these potential misreadings when interpreting the text.
 
@@ -34,9 +43,12 @@ Text annotated with **LARGE:**, **MEDIUM:**, **SMALL:** indicates relative font 
 
 --- OCR TEXT ---
 ${ocrText}
---- END OCR TEXT ---
+--- END OCR TEXT ---`;
 
-Extract all fields from the text above into this JSON structure.
+  const basePrompt = `Today's date is ${today}.
+${introduction}
+
+Extract all fields from ${ocrText === undefined ? 'the photos' : 'the text above'} into this JSON structure.
 Use "NOT_FOUND" for any field not clearly present.
 
 {

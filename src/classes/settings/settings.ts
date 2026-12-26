@@ -267,6 +267,7 @@ export class Settings implements ISettings {
   public cloud_ai_model: string;
   public cloud_ai_prompt_appendix: string;
   public cloud_ai_base_url: string;
+  public cloud_ai_send_photos: boolean;
 
   public show_backup_issues: boolean;
 
@@ -637,6 +638,7 @@ export class Settings implements ISettings {
     this.cloud_ai_model = '';
     this.cloud_ai_prompt_appendix = '';
     this.cloud_ai_base_url = '';
+    this.cloud_ai_send_photos = false;
 
     this.show_backup_issues = true;
 

@@ -23,6 +23,8 @@ export interface CloudLLMConfig {
 export interface CloudLLMMessage {
   role: 'system' | 'user';
   content: string;
+  /** JPEG photos as raw base64 strings; the model must support images. */
+  photos?: string[];
 }
 
 export type CloudLLMDiagnosticEvent =
@@ -83,6 +85,22 @@ function dig(obj: unknown, ...keys: (string | number)[]): unknown {
   return cur;
 }
 
+/**
+ * Message content in the format of the provider.
+ * Without photos it stays a plain string.
+ */
+function buildContent(
+  message: CloudLLMMessage,
+  buildPhotoPart: (photo: string) => object,
+): string | object[] {
+  return message.photos
+    ? [
+        { type: 'text', text: message.content },
+        ...message.photos.map(buildPhotoPart),
+      ]
+    : message.content;
+}
+
 // ── OpenAI-compatible protocol ───────────────────────────────────────
 //
 // Used by OpenAI, Google (Gemini), Mistral, OpenRouter, and Custom.
@@ -113,7 +131,13 @@ class OpenAICompatibleProtocol implements ProviderProtocol {
   ): object {
     return {
       model,
-      messages: messages.map((m) => ({ role: m.role, content: m.content })),
+      messages: messages.map((m) => ({
+        role: m.role,
+        content: buildContent(m, (photo) => ({
+          type: 'image_url',
+          image_url: { url: `data:image/jpeg;base64,${photo}` },
+        })),
+      })),
       ...(options.includeTemperature
         ? { temperature: DEFAULT_TEMPERATURE }
         : {}),
@@ -166,7 +190,13 @@ class AnthropicProtocol implements ProviderProtocol {
         ? { temperature: DEFAULT_TEMPERATURE }
         : {}),
       system: systemMsg?.content ?? '',
-      messages: userMsgs.map((m) => ({ role: m.role, content: m.content })),
+      messages: userMsgs.map((m) => ({
+        role: m.role,
+        content: buildContent(m, (photo) => ({
+          type: 'image',
+          source: { type: 'base64', media_type: 'image/jpeg', data: photo },
+        })),
+      })),
     };
   }
 

@@ -669,10 +669,18 @@ export class BeansPage implements OnDestroy {
         const modal = await this.modalController.create({
           component: BeansAddComponent,
           id: BeansAddComponent.COMPONENT_ID,
-          componentProps: { bean_template: bean },
+          componentProps: {
+            bean_template: bean,
+            reuse_attachments: bean.attachments.length > 0,
+          },
         });
         await modal.present();
-        await modal.onWillDismiss();
+        const { role } = await modal.onWillDismiss();
+        if (role !== 'saved') {
+          // Empty unless a photo was attached. The modal then edits this list,
+          // so photos added there are deleted too.
+          await this.cloudAiBeanImportService.cleanupPhotos(bean.attachments);
+        }
       }
     } catch (error: any) {
       const errorMessage =

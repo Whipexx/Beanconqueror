@@ -53,7 +53,7 @@ export class UIImage {
     return settings.image_quality;
   }
 
-  private async saveBase64Photo(base64: string): Promise<string> {
+  public async saveBase64Photo(base64: string): Promise<string> {
     const fileName = await this.uiFileHelper.generateInternalPath(
       'photo',
       '.jpg',

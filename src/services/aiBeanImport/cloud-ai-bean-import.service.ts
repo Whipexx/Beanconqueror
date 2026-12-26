@@ -5,6 +5,8 @@ import { TranslateService } from '@ngx-translate/core';
 import { Bean } from '../../classes/bean/bean';
 import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 import { UIAlert } from '../uiAlert';
+import { UIFileHelper } from '../uiFileHelper';
+import { UIImage } from '../uiImage';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { AIImportStep, createAIBeanImportError } from './ai-bean-import-error';
@@ -12,6 +14,7 @@ import { AIReadinessResult } from './apple-intelligence-ai-bean-import.service';
 import { CameraOcrService, MultiPassOcrResult } from './camera-ocr.service';
 import { CloudFieldExtractionService } from './cloud-field-extraction.service';
 import { OcrMetadataService } from './ocr-metadata.service';
+import { scalePhoto } from './photo-scaling';
 
 @Injectable({
   providedIn: 'root',
@@ -24,6 +27,8 @@ export class CloudAIBeanImportService {
   private readonly ocrMetadata = inject(OcrMetadataService);
   private readonly cloudFieldExtraction = inject(CloudFieldExtractionService);
   private readonly cameraOcr = inject(CameraOcrService);
+  private readonly uiFileHelper = inject(UIFileHelper);
+  private readonly uiImage = inject(UIImage);
 
   /**
    * Check if cloud AI is configured and ready to use.
@@ -52,13 +57,30 @@ export class CloudAIBeanImportService {
   }
 
   /**
-   * Capture a photo and extract bean data using OCR + Cloud LLM
+   * Capture a photo and extract bean data using OCR + Cloud LLM.
+   * If the settings allow sending photos, the model reads the photo itself,
+   * and the photo is attached to the bean.
    */
   public async captureAndExtractBeanData(): Promise<Bean | null> {
     let currentStep: AIImportStep = 'init';
     try {
-      // Step 1: Capture image and run OCR
       currentStep = 'camera_permission';
+      if (this.uiSettingsStorage.getSettings().cloud_ai_send_photos) {
+        const capturedPhoto = await this.cameraOcr.capturePhoto();
+        if (!capturedPhoto) {
+          return null;
+        }
+
+        currentStep = 'processing';
+        const photo = await scalePhoto(capturedPhoto);
+        currentStep = 'cloud_api';
+        const photoBean = await this.extractBeanFromPhotos([photo]);
+        photoBean.attachments = [await this.uiImage.saveBase64Photo(photo)];
+        await this.uiAlert.hideLoadingSpinner();
+        return photoBean;
+      }
+
+      // Step 1: Capture image and run OCR
       const captureResult = await this.cameraOcr.captureAndOcr();
       if (!captureResult) {
         return null;
@@ -95,7 +117,8 @@ export class CloudAIBeanImportService {
   }
 
   /**
-   * Extract bean data from multiple photos using OCR + Cloud LLM.
+   * Extract bean data from multiple photos using OCR + Cloud LLM, or from the
+   * photos themselves if the settings allow sending photos.
    *
    * @param photoPaths Array of file paths to process
    * @param attachPhotos Whether to keep photos for attachment to the bean
@@ -107,6 +130,22 @@ export class CloudAIBeanImportService {
   ): Promise<{ bean: Bean; attachmentPaths?: string[] } | null> {
     let currentStep: AIImportStep = 'init';
     try {
+      if (this.uiSettingsStorage.getSettings().cloud_ai_send_photos) {
+        currentStep = 'processing';
+        const photos: string[] = [];
+        for (const path of photoPaths) {
+          const photo = await this.uiFileHelper.readInternalFileAsBase64(path);
+          photos.push(await scalePhoto(photo));
+        }
+        currentStep = 'cloud_api';
+        const photoBean = await this.extractBeanFromPhotos(photos);
+        if (!attachPhotos) {
+          await this.cameraOcr.cleanupPhotos(photoPaths);
+          return { bean: photoBean };
+        }
+        return { bean: photoBean, attachmentPaths: photoPaths };
+      }
+
       // Step 1: Run OCR on all photos
       currentStep = 'ocr';
       const { ocrResults } = await this.cameraOcr.ocrFromPhotoPaths(photoPaths);
@@ -156,6 +195,18 @@ export class CloudAIBeanImportService {
         error,
       );
     }
+  }
+
+  /** Delete attached photos of a bean that was not saved. */
+  public async cleanupPhotos(photoPaths: string[]): Promise<void> {
+    await this.cameraOcr.cleanupPhotos(photoPaths);
+  }
+
+  private async extractBeanFromPhotos(photos: string[]): Promise<Bean> {
+    this.uiAlert.setLoadingSpinnerMessage(
+      this.translate.instant('AI_IMPORT_STEP_ANALYZING'),
+    );
+    return this.cloudFieldExtraction.extractAllFields({ photos });
   }
 
   /**

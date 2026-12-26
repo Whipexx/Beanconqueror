@@ -260,6 +260,7 @@ export interface ISettings {
   cloud_ai_model: string;
   cloud_ai_prompt_appendix: string;
   cloud_ai_base_url: string;
+  cloud_ai_send_photos: boolean;
 
   show_backup_issues: boolean;
 
